@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>CINE CAM</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;user-select:none;-webkit-user-select:none}
+body,html{width:100%;height:100%;background:#000;overflow:hidden;font-family:-apple-system,sans-serif;color:#fff}
+#box{position:relative;width:100%;height:100%}
+canvas{position:relative;width:100%;height:100%;object-fit:cover;z-index:2}
+video{position:absolute;width:10px;height:10px;opacity:.01;z-index:1}
+#st{position:absolute;inset:0;background:#000;display:flex;justify-content:center;align-items:center;z-index:50}
+#sb{padding:16px 40px;font-size:18px;font-weight:700;background:#fff;color:#000;border:0;border-radius:30px}
+#ts{position:absolute;top:20px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.75);padding:5px 14px;border-radius:20px;font-size:12px;font-weight:700;color:#ffd60a;opacity:0;transition:.3s;pointer-events:none;z-index:25}
+#ui{position:absolute;bottom:0;left:0;right:0;padding:12px 20px 32px;background:linear-gradient(transparent,rgba(0,0,0,.8));display:flex;flex-direction:column;gap:12px;z-index:20}
+.rw{display:flex;align-items:center;justify-content:center;gap:14px}
+.fb{font-size:13px;font-weight:600;color:rgba(255,255,255,.6);background:0 0;border:0;padding:4px 8px}
+.fb.on{color:#ffd60a;transform:scale(1.08)}
+.ac{justify-content:space-between;padding:0 24px;margin-top:4px}
+#zb,#cb{width:42px;height:42px;border-radius:50%;background:rgba(30,30,30,.7);border:1px solid rgba(255,255,255,.25);color:#fff;font-size:13px;font-weight:700}
+#rb{width:72px;height:72px;border-radius:50%;border:3px solid #fff;background:0 0;padding:4px;display:flex;justify-content:center;align-items:center}
+#ri{width:100%;height:100%;border-radius:50%;background:#ff3b30;transition:.2s}
+#rb.ph #ri{background:#fff}
+#rb.rc #ri{border-radius:8px;transform:scale(.48)}
+@media(orientation:landscape){
+  #ui{top:0;left:auto;right:0;bottom:0;width:130px;padding:16px 10px;background:linear-gradient(90deg,transparent,rgba(0,0,0,.8));flex-direction:row;justify-content:space-between}
+  .rw{flex-direction:column;gap:8px}.ac{padding:10px 0;margin:0}#mr{display:none}
+}
+</style>
+</head>
+<body>
+<div id="box">
+  <video id="v" playsinline autoplay muted></video><canvas id="c"></canvas><div id="ts"></div>
+  <div id="st"><button id="sb" type="button">OPEN CAMERA</button></div>
+  <div id="ui">
+    <div class="rw"><button class="fb on" data-f="0">PURE</button><button class="fb" data-f="1">CINE</button><button class="fb" data-f="2">WARM</button><button class="fb" data-f="3">NIGHT</button></div>
+    <div class="rw" id="mr"><button class="fb on" id="mv">VIDEO</button><button class="fb" id="mp">PHOTO</button></div>
+    <div class="rw ac"><button id="zb">1x</button><button id="rb"><div id="ri"></div></button><button id="cb">⇄</button></div>
+  </div>
+</div>
+<script>
+const v=document.getElementById('v'),c=document.getElementById('c'),x=c.getContext('2d'),gc=document.createElement('canvas'),g=gc.getContext('webgl');
+let st=null,fc='environment',zm=1,fl=0,md='v',rc=0,rec=null,ch=new Array(),cn=0,ex=1,sc=0,as=0,tt=0,sy=0,se=1,lt=0,zi=0;
+const vs='attribute vec2 p,t;varying vec2 vt;void main(){gl_Position=vec4(p,0.0,1.0);vt=t;}';
+const fs='precision mediump float;uniform sampler2D im;uniform vec2 rs,sr;uniform float zm,ex,tm;uniform int fl,mr,sc,as;varying vec2 vt;void main(){vec2 u=vt;if(mr==1)u.x=1.0-u.x;float da=rs.x/rs.y,sa=sr.x/sr.y;vec2 s=vec2(1.0);if(sa>da)s.x=da/sa;else s.y=sa/da;u=(u-0.5)*s/zm+0.5;vec2 px=1.0/sr;vec3 cl=texture2D(im,u).rgb*ex;vec3 bl=(texture2D(im,u+vec2(px.x,0.0)).rgb+texture2D(im,u-vec2(px.x,0.0)).rgb+texture2D(im,u+vec2(0.0,px.y)).rgb+texture2D(im,u-vec2(0.0,px.y)).rgb)*0.25*ex;vec3 ed=cl-bl;cl=clamp(cl+ed*0.45,0.0,1.0);if(fl==0)cl=smoothstep(0.01,0.99,cl);else if(fl==1){cl=smoothstep(0.02,0.97,cl);cl.r=pow(cl.r,0.94)*1.04;cl.b=pow(cl.b,1.04)*1.07;}else if(fl==2){cl=cl*0.95+vec3(0.03,0.02,0.01);cl.r*=1.05;cl.b*=0.92;}else{cl=pow(cl,vec3(1.06))*1.06;cl.b+=0.04*(1.0-cl.r);}cl*=smoothstep(1.15,0.48,distance(vt,vec2(0.5)));if(as==1){float lm=dot(cl,vec3(0.299,0.587,0.114));cl=lm>0.92?vec3(1.0,0.0,0.0):lm>0.7?vec3(1.0,0.8,0.0):(lm>0.45&&lm<0.58)?vec3(0.0,0.9,0.3):lm<0.12?vec3(0.1,0.2,1.0):vec3(lm);}else if(as==2&&dot(cl,vec3(0.299,0.587,0.114))>0.9&&mod(gl_FragCoord.x+gl_FragCoord.y+tm*40.0,12.0)<6.0)cl=vec3(1.0,0.0,0.2);else if(as==3&&length(ed)>0.12)cl=mix(cl,vec3(1.0,0.85,0.0),min(1.0,length(ed)*4.0));if(sc==1&&(vt.y<0.12||vt.y>0.88))cl=vec3(0.0);gl_FragColor=vec4(cl,1.0);}';
+function mk(t,s){const o=g.createShader(t);g.shaderSource(o,s);g.compileShader(o);return o;}
+const pg=g.createProgram();g.attachShader(pg,mk(g.VERTEX_SHADER,vs));g.attachShader(pg,mk(g.FRAGMENT_SHADER,fs));g.linkProgram(pg);g.useProgram(pg);
+g.bindBuffer(g.ARRAY_BUFFER,g.createBuffer());g.bufferData(g.ARRAY_BUFFER,Float32Array.of(-1,-1,0,1,1,-1,1,1,-1,1,0,0,-1,1,0,0,1,-1,1,1,1,1,1,0),g.STATIC_DRAW);
+const pl=g.getAttribLocation(pg,'p'),tl=g.getAttribLocation(pg,'t');g.enableVertexAttribArray(pl);g.enableVertexAttribArray(tl);
+g.vertexAttribPointer(pl,2,g.FLOAT,false,16,0);g.vertexAttribPointer(tl,2,g.FLOAT,false,16,8);
+g.bindTexture(g.TEXTURE_2D,g.createTexture());g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_S,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_WRAP_T,g.CLAMP_TO_EDGE);g.texParameteri(g.TEXTURE_2D,g.TEXTURE_MIN_FILTER,g.LINEAR);
+const uR=g.getUniformLocation(pg,'rs'),uS=g.getUniformLocation(pg,'sr'),uZ=g.getUniformLocation(pg,'zm'),uE=g.getUniformLocation(pg,'ex'),uT=g.getUniformLocation(pg,'tm'),uF=g.getUniformLocation(pg,'fl'),uM=g.getUniformLocation(pg,'mr'),uC=g.getUniformLocation(pg,'sc'),uA=g.getUniformLocation(pg,'as');
+function msg(s){const e=document.getElementById('ts');e.textContent=s;e.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>e.style.opacity=0,1400);}
+async function cam(){if(st)st.getTracks().forEach(t=>t.stop());st=await navigator.mediaDevices.getUserMedia({video:{facingMode:fc,width:{ideal:1920},height:{ideal:1080}},audio:true});v.srcObject=st;await v.play();}
+function loop(now){
+  if(v.readyState>=2){
+    const ls=window.innerWidth>window.innerHeight,w=ls?1920:1080,h=ls?1080:1920;
+    if(c.width!==w||c.height!==h){c.width=gc.width=w;c.height=gc.height=h;g.viewport(0,0,w,h);}
+    g.texImage2D(g.TEXTURE_2D,0,g.RGBA,g.RGBA,g.UNSIGNED_BYTE,v);
+    g.uniform2f(uR,w,h);g.uniform2f(uS,v.videoWidth,v.videoHeight);g.uniform1f(uZ,zm);g.uniform1f(uE,ex);g.uniform1f(uT,now*0.001);g.uniform1i(uF,fl);g.uniform1i(uM,fc==='user'?1:0);g.uniform1i(uC,sc);g.uniform1i(uA,0);
+    g.drawArrays(g.TRIANGLES,0,6);x.globalAlpha=0.72;x.drawImage(gc,0,0,w,h);x.globalAlpha=1.0;
+    if(as>0){g.uniform1i(uA,as);g.drawArrays(g.TRIANGLES,0,6);x.drawImage(gc,0,0,w,h);}
+  }
+  requestAnimationFrame(loop);
+}
+function sv(u,e){cn++;const a=document.createElement('a');a.href=u;a.download='cine_'+cn+'.'+e;document.body.appendChild(a);a.click();a.remove();}
+document.getElementById('sb').onclick=async()=>{try{await cam();document.getElementById('st').style.display='none';requestAnimationFrame(loop);}catch(e){alert('Error: '+e.message);}};
+document.getElementById('rb').onclick=()=>{
+  const b=document.getElementById('rb');
+  if(md==='p'){c.toBlob(bl=>sv(URL.createObjectURL(bl),'png'),'image/png',1);return;}
+  if(!rc){ch=new Array();const cs=c.captureStream(30),at=st.getAudioTracks();if(at.length)cs.addTrack(at.item(0));const mt=MediaRecorder.isTypeSupported('video/mp4')?'video/mp4':'video/webm';rec=new MediaRecorder(cs,{mimeType:mt,videoBitsPerSecond:20000000});rec.ondataavailable=e=>{if(e.data.size)ch.push(e.data);};rec.onstop=()=>sv(URL.createObjectURL(new Blob(ch,{type:mt})),mt.includes('mp4')?'mp4':'webm');rec.start();rc=1;b.classList.add('rc');}
+  else{rec.stop();rc=0;b.classList.remove('rc');}
+};
+const zms=new Array(1,2,3,5,10);document.getElementById('zb').onclick=()=>{zi=(zi+1)%zms.length;zm=zms.at(zi);document.getElementById('zb').textContent=zm+'x';};
+const an=new Array('ASSIST OFF','FALSE COLOR','ZEBRA','PEAKING');
+c.ontouchstart=e=>{if(e.touches.length===2){as=(as+1)%4;msg(an.at(as));return;}const n=Date.now();if(n-lt<280){sc=sc?0:1;msg(sc?'2.39:1 SCOPE':'FULL FRAME');}lt=n;sy=e.touches.item(0).clientY;se=ex;};
+c.ontouchmove=e=>{if(e.touches.length===1)ex=Math.min(2.0,Math.max(0.4,se+(sy-e.touches.item(0).clientY)/250));};
+const fbs=Array.from(document.getElementsByClassName('fb'));
+fbs.forEach(b=>{if(b.dataset.f!==undefined){b.onclick=()=>{fbs.forEach(y=>{if(y.dataset.f!==undefined)y.classList.remove('on');});b.classList.add('on');fl=parseInt(b.dataset.f,10);};}});
+document.getElementById('mv').onclick=()=>{md='v';document.getElementById('mv').classList.add('on');document.getElementById('mp').classList.remove('on');document.getElementById('rb').classList.remove('ph');};
+document.getElementById('mp').onclick=()=>{if(!rc){md='p';document.getElementById('mp').classList.add('on');document.getElementById('mv').classList.remove('on');document.getElementById('rb').classList.add('ph');}};
+document.getElementById('cb').onclick=async()=>{if(!rc){fc=fc==='environment'?'user':'environment';await cam();}};
+</script>
+</body>
+</html>
